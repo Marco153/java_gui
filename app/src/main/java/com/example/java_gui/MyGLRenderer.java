@@ -24,6 +24,7 @@ import org.json.JSONException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.ArrayList;
 import java.util.List;
@@ -370,6 +371,63 @@ public class MyGLRenderer implements GLSurfaceView.Renderer {
         }).start();
 
     }
+    public void mainScreen()
+    {
+
+        gui.input_field("field text");
+        if(gui.button("click"))
+        {
+            //showKeyboard();
+            Log.i("TEXT", keyboard.getText().toString());
+        }
+        gui.begin_area("area", new ModifierBuilder()
+                .setStartAbsPos(0.0f, 0.0f)
+                .setDragFuncUp((GUIItem i, Vector4 drag_offset)-> {
+                    if (i.freeze_drag_x_axis)
+                    {
+                        if(drag_offset.y > 200.0f)
+                        {
+                            Log.i("UP", "down");
+                            changeVideo(videoPlayer);
+                        }
+                        if(drag_offset.y < -200.0f)
+                        {
+                            changeVideo(videoPlayer);
+                            Log.i("UP", "up");
+                        }
+                    }
+                })
+                .setDragFunc((GUIItem i, Vector4 drag_offset)->{
+                    if(i.freeze_drag_x_axis)
+                    {
+                        i.pos.y += drag_offset.y;
+                    }
+                    else if(i.freeze_drag_y_axis)
+                    {
+                        i.pos.x += drag_offset.x;
+                    }
+                    else {
+                        float x = Math.abs(drag_offset.x);
+                        float y = Math.abs(drag_offset.y);
+                        //Log.i("VECTOR", "x :"+Float.toString(x));
+                        //Log.i("VECTOR", "y :"+Float.toString(y));
+
+                        if (x > 50.0f) {
+                            //Log.i("VECTOR", "frooze y");
+                            //i.freeze_drag_y_axis = true;
+                        }
+                        else if (y > 50.0f) {
+                            //Log.i("VECTOR", "frooze x");
+                            i.freeze_drag_x_axis = true;
+                        }
+                    }
+                }));
+        gui.text("aoeu", WHITE, 1.0f);
+        gui.video("clici", new ModifierBuilder()
+                //.setStartAbsPos(gui.root.size.x * 0.5f, gui.root.size.y * 0.5f)
+        );
+        gui.pop_area();
+    }
     @Override
     public void onDrawFrame(GL10 gl) {
         // Clear the screen
@@ -379,58 +437,7 @@ public class MyGLRenderer implements GLSurfaceView.Renderer {
         // Bind the external texture
         //Log.i("INPUT", "state: "+ gui.touch.globalState);
 
-        gui.input_field("field text");
-        if(gui.button("click"))
-        {
-            //showKeyboard();
-            Log.i("TEXT", keyboard.getText().toString());
-        }
-        gui.begin_area("area", new ModifierBuilder()
-            .setStartAbsPos(0.0f, 0.0f)
-            .setDragFuncUp((GUIItem i, Vector4 drag_offset)-> {
-                if (i.freeze_drag_x_axis)
-                {
-                    if(drag_offset.y > 200.0f)
-                    {
-                        Log.i("UP", "down");
-                        changeVideo(videoPlayer);
-                    }
-                    if(drag_offset.y < -200.0f)
-                    {
-                        changeVideo(videoPlayer);
-                        Log.i("UP", "up");
-                    }
-                }
-            })
-            .setDragFunc((GUIItem i, Vector4 drag_offset)->{
-                if(i.freeze_drag_x_axis)
-                {
-                    i.pos.y += drag_offset.y;
-                }
-                else if(i.freeze_drag_y_axis)
-                {
-                    i.pos.x += drag_offset.x;
-                }
-                else {
-                    float x = Math.abs(drag_offset.x);
-                    float y = Math.abs(drag_offset.y);
-                    //Log.i("VECTOR", "x :"+Float.toString(x));
-                    //Log.i("VECTOR", "y :"+Float.toString(y));
-
-                    if (x > 50.0f) {
-                        //Log.i("VECTOR", "frooze y");
-                        i.freeze_drag_y_axis = true;
-                    }
-                    else if (y > 50.0f) {
-                        //Log.i("VECTOR", "frooze x");
-                        i.freeze_drag_x_axis = true;
-                    }
-                }
-            }));
-        gui.text("aoeu", WHITE, 1.0f);
-        gui.video("clici", new ModifierBuilder()
-                //.setStartAbsPos(gui.root.size.x * 0.5f, gui.root.size.y * 0.5f)
-        );
+        gui.nav("main", List.of(this::mainScreen));
         gui.end_frame();;
         gui.drawItem(gui.root);
 

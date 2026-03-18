@@ -124,6 +124,18 @@ class InputTextItem extends GUIItem {
 
     // No extra fields needed - uses base class color
 }
+interface ScreenInterface
+{
+    void call();
+}
+class NavItem extends GUIItem {
+    List<ScreenInterface> screens;
+    public  int screen_idx;
+    @Override
+    public void accept(Visitor v) {
+
+    }
+}
 // Rect item (simplest - just a colored rectangle)
 class RectItem extends GUIItem {
     public static final int TYPE = 0;
@@ -1239,7 +1251,19 @@ class GUIManager {
         stack_its.push(item);
         dragCallbackLogic(item, mod);
 
+        if(label.equals("area"))
+        {
+            Log.i("screen", "prev");
+            getCursorAbsolutoPos().print();
+        }
         cur_parent = item;
+        /*
+        if(label.equals("area"))
+        {
+            Log.i("screen", "after");
+            getCursorAbsolutoPos().print();
+        }
+         */
     }
     public void pop_area()
     {
@@ -1465,6 +1489,7 @@ class GUIManager {
         ((VideoItem)item).player = opengl_rend.videoPlayer;
 
         Vector4 container_sz = cur_parent.size;
+        //getCursorAbsolutoPos().print();
         //cur_parent.pos.print();
 
         setItemStartPos(item, mod);
@@ -1591,6 +1616,43 @@ class GUIManager {
         //Log.i("POS", "3 x "+Float.toString(item.pos.x));
         cur_parent = stack_its.pop();
         advanceCursor(item.size);
+    }
+    public void nav(String label, List<Runnable> screens)
+    {
+        NavItem item = guiGetItem(label.hashCode(), NavItem::new);
+
+        this.begin_area("screen_"+item.screen_idx, new ModifierBuilder()
+                .setStartAbsPos(0.0f, 0.0f)
+                .setDragFuncUp((GUIItem i, Vector4 drag_offset)-> {
+                    if (i.freeze_drag_x_axis)
+                    {
+                        if(drag_offset.y > 200.0f)
+                        {
+                        }
+                        if(drag_offset.y < -200.0f)
+                        {
+                        }
+                    }
+                })
+                .setDragFunc((GUIItem i, Vector4 drag_offset)->{
+                    if(i.freeze_drag_x_axis)
+                    {
+                        i.pos.y += drag_offset.y;
+                    }
+                    else if(i.freeze_drag_y_axis)
+                    {
+                        i.pos.x += drag_offset.x;
+                    }
+                    else {
+                        float x = Math.abs(drag_offset.x);
+                        if (x > 50.0f) {
+                            //Log.i("VECTOR", "frooze y");
+                            i.freeze_drag_y_axis = true;
+                        }
+                    }
+                }));
+        screens.get(item.screen_idx).run();
+        this.pop_area();
     }
     public boolean button(String str)
     {
