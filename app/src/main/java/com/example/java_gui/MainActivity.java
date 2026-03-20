@@ -73,7 +73,14 @@ public class MainActivity extends AppCompatActivity {
     }
     @Override
     public boolean onTouchEvent(MotionEvent event) {
-        touchTracker.updateTouch(event);
+        float x = event.getX();
+        float y = event.getY();
+
+        MotionEvent copy = MotionEvent.obtain(event);
+        glSurfaceView.queueEvent(() -> {
+            touchTracker.updateTouch(copy);
+            copy.recycle();
+        });
         // Check touch states
         return true;
     }

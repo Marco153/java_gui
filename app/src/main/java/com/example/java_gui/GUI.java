@@ -62,12 +62,15 @@ abstract class GUIItem implements Visitable {
     public boolean wasUsed;
     public boolean useOnce;
     public boolean isRoot;
+    public boolean first_frame;
     public static float BUTTON_TIME_START = 1.0f;
 
     // Transform (common to all items)
+    public Vector4 drag = new Vector4();
     public Vector4 pos = new Vector4();
     public Vector4 size = new Vector4();
     public Vector4 rot = new Vector4(0, 0, 0, 1);
+    public Vector4 cur_window_offset = new Vector4(0, 0, 0, 1);
     public Vector4 color = new Vector4(1, 1, 1, 1);
 
     // Texture mapping (common to RECT and TEXTURE)
@@ -85,6 +88,8 @@ abstract class GUIItem implements Visitable {
     // Cursor for layout (only for container items)
     public Vector4 cursor = new Vector4();
     public boolean cursorAdvanceH = false;
+    public Vector4 border_color = new Vector4(1.0f, 1.0f, 1.0f, 1.0f);
+    public float border_thickness = 0.0f;
 
     // Children (only for container items)
     public List<GUIItem> children = new ArrayList<>();
@@ -212,11 +217,12 @@ class DrawVisitor implements Visitor
     {
         q.getShader().activate();
 
-        float szX = (g.size.x / gl.width) * 2.0f;
-        float szY = (g.size.y / gl.height) * 2.0f;
+        float szX = ((g.size.x + g.border_thickness * 2.0f) / gl.width) * 2.0f;
+        float szY = ((g.size.y + g.border_thickness * 2.0f) / gl.height) * 2.0f;
 
         float posX = g.pos.x / gl.width;
         float posY = g.pos.y / gl.height;
+
 
         posX = (posX * 2.0f) - 1.0f;
         posY = (posY * 2.0f) - 1.0f;
@@ -224,10 +230,11 @@ class DrawVisitor implements Visitor
 
         q.setColor(g.color.x, g.color.y, g.color.z, g.color.w);
         q.setPosition(posX, posY, 0);
-        q.setRectSize(g.size.x, g.size.y);
+        q.setRectSize(g.size.x + g.border_thickness * 2.0f, g.size.y + g.border_thickness * 2.0f);
         q.scale(szX, szY, 0.f);
         q.setUvSizeOffset(g.uvSize.x, g.uvSize.y, g.uvOffset.x, g.uvOffset.y);
         q.setRadius(g.edgeSmooth);
+        q.setBorderThickness(g.border_thickness);
     }
     public DrawVisitor(MyGLRenderer gl, GUIManager gui)
     {
@@ -264,7 +271,13 @@ class DrawVisitor implements Visitor
     public void visit(RectItem r) {
         if(r.no_draw) return;
         Quad q = MyGLRenderer.letterQuad;
+        if(r.pos.x < -10.0f)
+        {
+            int a = 0;
+        }
         setGuiItem(r, q);
+        //((LetterShader)q.getShader()).setBorderColor(r.border_color.x, r.border_color.y, r.border_color.z, r.border_color.w);
+        //((LetterShader)q.getShader()).setBorderThickness(r.border_thickness);
         q.setTexture(gl.white_tex);
         q.draw();
     }
@@ -869,7 +882,7 @@ class TouchTracker {
                 }
 
                 globalState |= TouchState.UP;
-                flags[pointerIndex] |= TouchState.DOWN;
+                flags[pointerIndex] |= TouchState.UP;
 
                 // Remove after tracking UP
                 remove_touchs.push(pointerId);
@@ -1126,7 +1139,7 @@ class ModifierBuilder
 {
     public interface Drag
     {
-        public void get(GUIItem it, Vector4 drag_offset);
+        public boolean get(GUIItem it, Vector4 drag_offset);
     }
     public ModifierBuilder setStartAbsPos(float x, float y){
         start_abs_pos_x = x;
@@ -1150,7 +1163,7 @@ class ModifierBuilder
 }
 
 class GUIManager {
-    public Vector4 _drag_offset;
+    public Vector4 _drag_offset = new Vector4();
     float cursor_timer = 0.0f;
     Map<Integer, GUIItem> items;
     Stack<GUIItem> stack_its = new Stack<>();
@@ -1166,6 +1179,7 @@ class GUIManager {
     int cur_letters = 0;
     int totalLetters = 1024 * 4;
     LetterDraw[] letters = new LetterDraw[totalLetters];
+    GUIItem drag_item;
 
     public  GUIItem root = new RectItem();
     public GUIItem cur_parent;
@@ -1229,7 +1243,11 @@ class GUIManager {
             if (item == null) {
                 item = factory.get();
                 items.put(id, item);
+                item.first_frame = true;
             }
+            else
+                item.first_frame = false;
+
             item.children.clear();
             items_set.add(id);
             cur_parent.children.add(item);
@@ -1237,6 +1255,8 @@ class GUIManager {
             item.size = cur_parent.size.copy();
             item.cursor.x = 0.0f;
             item.cursor.y = 0.0f;
+            item.border_thickness = 0.0f;
+            //item.drag = cur_parent.drag;
             item.wasUsed = true;
         }
 
@@ -1247,15 +1267,15 @@ class GUIManager {
         RectItem item = guiGetItem(label.hashCode(), RectItem::new);
         item.no_draw = true;
 
+        //if(label.equals("other_screen"))
+            //cur_parent.drag.print();
+
         setItemStartPos(item, mod);
-        stack_its.push(item);
+        stack_its.push(cur_parent);
         dragCallbackLogic(item, mod);
 
-        if(label.equals("area"))
-        {
-            Log.i("screen", "prev");
-            getCursorAbsolutoPos().print();
-        }
+        item.pos.x += cur_parent.drag.x;
+        item.pos.y += cur_parent.drag.y;
         cur_parent = item;
         /*
         if(label.equals("area"))
@@ -1267,7 +1287,7 @@ class GUIManager {
     }
     public void pop_area()
     {
-        stack_its.pop();
+        cur_parent = stack_its.pop();
     }
     public int get_letters_idx(int wants)
     {
@@ -1452,15 +1472,22 @@ class GUIManager {
     }
     public Vector4 getCursorAbsolutoPos()
     {
-        return cur_parent.cursor.add(cur_parent.pos);
+        return Vector4.add(cur_parent.cursor.add(cur_parent.pos), cur_parent.drag);
     }
     public void dragCallbackLogic(GUIItem item, ModifierBuilder mod)
     {
+        //Log.i("drag", Boolean.toString(drag_item == null));
         if(mod == null) return;
         if(mod.drag_func != null && touch.getDistanceFromDown(0) > 50.0)
         {
             _drag_offset = touch.getDistanceFromDownVec(0);
-            mod.drag_func.get(item, _drag_offset);
+            if(drag_item == item) {
+                mod.drag_func.get(item, _drag_offset);
+            }
+            if(drag_item == null) {
+                if(mod.drag_func.get(item, _drag_offset))
+                    drag_item = item;
+            }
         }
         if(touch.isAnyTouchUp())
         {
@@ -1470,16 +1497,20 @@ class GUIManager {
             }
             item.freeze_drag_y_axis = false;
             item.freeze_drag_x_axis = false;
+            item.drag.x = 0.0f;
+            item.drag.y = 0.0f;
+            drag_item = null;
         }
     }
     public void setItemStartPos(GUIItem i, ModifierBuilder mod)
     {
         if(mod == null ) return;
         if(!mod.set_abs_start_pos) return;
-        i.pos.x = mod.start_abs_pos_x;
-        i.pos.y = mod.start_abs_pos_y;
-        i.cursor.x = mod.start_abs_pos_x;
-        i.cursor.y = mod.start_abs_pos_y;
+        i.pos.x = mod.start_abs_pos_x + cur_parent.drag.x;
+        i.pos.y = mod.start_abs_pos_y + cur_parent.drag.y;
+        i.cursor.x = 0.0f;
+        i.cursor.y = 0.0f;
+        //Log.i("ABS", "pos");
 
     }
     public void video(String str, ModifierBuilder mod)
@@ -1621,9 +1652,18 @@ class GUIManager {
     {
         NavItem item = guiGetItem(label.hashCode(), NavItem::new);
 
-        this.begin_area("screen_"+item.screen_idx, new ModifierBuilder()
-                .setStartAbsPos(0.0f, 0.0f)
+        this.begin_area("_root", new ModifierBuilder()
+                .setStartAbsPos(item.cur_window_offset.x, 0.0f)
                 .setDragFuncUp((GUIItem i, Vector4 drag_offset)-> {
+                    float offset = drag_offset.x / opengl_rend.width;
+                    if(Math.abs(offset) > 0.4)
+                    {
+                        if(offset > 0)
+                            item.screen_idx = Math.clamp(item.screen_idx - 1, 0, screens.size() - 1);
+                        else
+                            item.screen_idx = Math.clamp(item.screen_idx + 1, 0, screens.size() - 1);
+                    }
+                    //Log.i("OFFSET", Float.toString(offset));
                     if (i.freeze_drag_x_axis)
                     {
                         if(drag_offset.y > 200.0f)
@@ -1633,15 +1673,16 @@ class GUIManager {
                         {
                         }
                     }
+                    return true;
                 })
                 .setDragFunc((GUIItem i, Vector4 drag_offset)->{
                     if(i.freeze_drag_x_axis)
                     {
-                        i.pos.y += drag_offset.y;
+                        i.drag.y = drag_offset.y;
                     }
                     else if(i.freeze_drag_y_axis)
                     {
-                        i.pos.x += drag_offset.x;
+                        i.drag.x = drag_offset.x;
                     }
                     else {
                         float x = Math.abs(drag_offset.x);
@@ -1649,16 +1690,28 @@ class GUIManager {
                             //Log.i("VECTOR", "frooze y");
                             i.freeze_drag_y_axis = true;
                         }
+                        return false;
                     }
+                    return true;
                 }));
+
+        Vector4 root_drag = cur_parent.drag;
+
+
+        this.begin_area("screen_"+item.screen_idx, new ModifierBuilder()
+                .setStartAbsPos(0.0f , 0.0f));
         screens.get(item.screen_idx).run();
         this.pop_area();
+
+        this.pop_area();
+
     }
     public boolean button(String str)
     {
         Integer id = str.hashCode();
         GUIItem item = guiGetItem(id, RectItem::new);
         item.edgeSmooth = 50.0f;
+        item.border_thickness = 20.0f;
 
         //GUIItem prev_p = cur_parent;
 

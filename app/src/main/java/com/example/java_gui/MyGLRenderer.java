@@ -373,7 +373,6 @@ public class MyGLRenderer implements GLSurfaceView.Renderer {
     }
     public void mainScreen()
     {
-
         gui.input_field("field text");
         if(gui.button("click"))
         {
@@ -381,7 +380,7 @@ public class MyGLRenderer implements GLSurfaceView.Renderer {
             Log.i("TEXT", keyboard.getText().toString());
         }
         gui.begin_area("area", new ModifierBuilder()
-                .setStartAbsPos(0.0f, 0.0f)
+                //.setStartAbsPos(0.0f + gui.cur_parent.drag.x, 0.0f + gui.cur_parent.drag.y)
                 .setDragFuncUp((GUIItem i, Vector4 drag_offset)-> {
                     if (i.freeze_drag_x_axis)
                     {
@@ -396,15 +395,16 @@ public class MyGLRenderer implements GLSurfaceView.Renderer {
                             Log.i("UP", "up");
                         }
                     }
+                    return true;
                 })
                 .setDragFunc((GUIItem i, Vector4 drag_offset)->{
                     if(i.freeze_drag_x_axis)
                     {
-                        i.pos.y += drag_offset.y;
+                        i.drag.y = drag_offset.y;
                     }
                     else if(i.freeze_drag_y_axis)
                     {
-                        i.pos.x += drag_offset.x;
+                        i.drag.x = drag_offset.x;
                     }
                     else {
                         float x = Math.abs(drag_offset.x);
@@ -420,7 +420,9 @@ public class MyGLRenderer implements GLSurfaceView.Renderer {
                             //Log.i("VECTOR", "frooze x");
                             i.freeze_drag_x_axis = true;
                         }
+                        return false;
                     }
+                    return true;
                 }));
         gui.text("aoeu", WHITE, 1.0f);
         gui.video("clici", new ModifierBuilder()
@@ -437,7 +439,14 @@ public class MyGLRenderer implements GLSurfaceView.Renderer {
         // Bind the external texture
         //Log.i("INPUT", "state: "+ gui.touch.globalState);
 
-        gui.nav("main", List.of(this::mainScreen));
+        gui.nav("main", List.of(this::mainScreen, () ->{
+            gui.begin_area("other_screen", new ModifierBuilder());
+            gui.text("heres", WHITE, 1.0f);
+            gui.cur_parent.cursorAdvanceH = true;
+            gui.text("heres4324", WHITE, 1.0f);
+                //Log.i("OTHER", "screen");
+            gui.pop_area();
+        }));
         gui.end_frame();;
         gui.drawItem(gui.root);
 

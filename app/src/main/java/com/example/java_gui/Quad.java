@@ -294,6 +294,11 @@ public class Quad {
         }
     }
 
+    public void setBorderThickness(float t) {
+        if (shader instanceof LetterShader) {
+            ((LetterShader) shader).setBorderThickness(t);
+        }
+    }
     public void setRadius(float radius) {
         if (shader instanceof LetterShader) {
             ((LetterShader) shader).setRadius(radius);

@@ -100,6 +100,7 @@ public abstract class Shader {
 
 
 
+
 class LetterShader extends Shader {
 
     // Vertex shader code
@@ -131,6 +132,7 @@ class LetterShader extends Shader {
                     "uniform vec4 uv_size_offset;\n" +
                     "uniform vec2 rect_size;      // rectangle size in pixels\n" +
                     "uniform float radius;   // corner radius\n" +
+                    "uniform float border_thickness;   // corner radius\n" +
                     "uniform vec4 color;\n" +
                     "\n" +
                     "out vec4 outColor;\n" +
@@ -150,12 +152,14 @@ class LetterShader extends Shader {
                     "    vec2 size  = uv_size_offset.xy;\n" +
                     "    vec2 offset = uv_size_offset.zw;\n" +
                     "\n" +
-                    "    outColor = texture(uTexture, offset + (size * fragUV));\n" +
+                    "    vec4 tex_col = texture(uTexture, offset + (size * fragUV));\n" +
+                    "    outColor = tex_col;\n" +
                     "    float val = median(outColor.x, outColor.y, outColor.z);\n" +
                     "\n" +
                     "    vec2 pos = fragUV * rect_size - rect_size * 0.5;\n" +
                     "\n" +
                     "    float dist = roundedBoxSDF(pos, rect_size * 0.5, radius);\n" +
+                    "    float og_dist = roundedBoxSDF(pos, rect_size * 0.5, radius + border_thickness);\n" +
                     "\n" +
                     "    if(dist > 0.0)\n" +
                     "        discard;\n" +
@@ -182,18 +186,24 @@ class LetterShader extends Shader {
                     "\n" +
                     "    // final blend\n" +
                     "    vec4 final_col = mix(color, rippleColor, ring * fade);\n" +
+                    "    float thickness_val = 1.0;\n" +
+                    "    float safe_bt = max(abs(border_thickness), 1e-2);\n" +
+                    "    float s = step(1e-2, border_thickness);\n" +
+                    "    float border_val = smoothstep(0.0, -safe_bt, float(int(og_dist / safe_bt))*safe_bt);\n" +
+                    "    thickness_val = mix(1.0, border_val, s);\n" +
                     "\n" +
-                    "    outColor = final_col;\n" +
+                    "    outColor = mix(vec4(0.5), final_col, thickness_val);\n" +
+                    //"    outColor = vec4(s);\n" +
                     "}\n";
 
     // Uniform handles
     private int textureHandle;
     private int clickPosTimeHandle;
+    private int borderThickness;
     private int uvSizeOffsetHandle;
     private int rectSizeHandle;
     private int radiusHandle;
     private int colorHandle;
-
     public LetterShader() {
         super(VERTEX_CODE, FRAGMENT_CODE);
     }
@@ -209,12 +219,16 @@ class LetterShader extends Shader {
         // Letter-specific uniforms
         textureHandle = GLES30.glGetUniformLocation(programId, "uTexture");
         clickPosTimeHandle = GLES30.glGetUniformLocation(programId, "click_pos_time");
+        borderThickness = GLES30.glGetUniformLocation(programId, "border_thickness");
         uvSizeOffsetHandle = GLES30.glGetUniformLocation(programId, "uv_size_offset");
         rectSizeHandle = GLES30.glGetUniformLocation(programId, "rect_size");
         radiusHandle = GLES30.glGetUniformLocation(programId, "radius");
         colorHandle = GLES30.glGetUniformLocation(programId, "color");
     }
 
+    public void setBorderThickness(float t) {
+        GLES30.glUniform1f(borderThickness, t);
+    }
     public void setTextureUnit(int unit) {
         if (textureHandle >= 0) {
             GLES30.glUniform1i(textureHandle, unit);
