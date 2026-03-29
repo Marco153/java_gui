@@ -225,6 +225,7 @@ public class Quad {
     // Shader type enum
     public enum ShaderType {
         LETTER,
+        TEXTURE,
         VIDEO
     }
 
@@ -235,7 +236,10 @@ public class Quad {
         // Create appropriate shader
         if (shaderType == ShaderType.VIDEO) {
             shader = new VideoShader();
-        } else {
+        }
+        else if (shaderType == ShaderType.TEXTURE) {
+            shader = new TextureShader();
+        }else {
             shader = new LetterShader();
         }
 
@@ -257,6 +261,9 @@ public class Quad {
             ((LetterShader) shader).setTextureUnit(0);
         } else if (shader instanceof VideoShader) {
             ((VideoShader) shader).setTextureUnit(0);
+        } else if(shader instanceof TextureShader)
+        {
+            ((TextureShader) shader).setTextureUnit(0);
         }
 
         // Draw using VAO
@@ -283,32 +290,25 @@ public class Quad {
     }
 
     public void setUvSizeOffset(float sizeX, float sizeY, float offsetX, float offsetY) {
-        if (shader instanceof LetterShader) {
-            ((LetterShader) shader).setUvSizeOffset(sizeX, sizeY, offsetX, offsetY);
-        }
+        shader.setUvSizeOffset(sizeX, sizeY, offsetX, offsetY);
     }
 
     public void setRectSize(float width, float height) {
-        if (shader instanceof LetterShader) {
-            ((LetterShader) shader).setRectSize(width, height);
-        }
+        shader.setRectSize(width, height);
     }
 
     public void setBorderThickness(float t) {
-        if (shader instanceof LetterShader) {
-            ((LetterShader) shader).setBorderThickness(t);
-        }
+        shader.setBorderThickness(t);
     }
     public void setRadius(float radius) {
-        if (shader instanceof LetterShader) {
-            ((LetterShader) shader).setRadius(radius);
-        }
+        shader.setRadius(radius);
     }
 
+    public void setBorderColor(float r, float g, float b, float a) {
+        shader.setBorderColor(r, g, b, a);
+    }
     public void setColor(float r, float g, float b, float a) {
-        if (shader instanceof LetterShader) {
-            ((LetterShader) shader).setColor(r, g, b, a);
-        }
+        shader.setColor(r, g, b, a);
     }
 
     // Matrix setters

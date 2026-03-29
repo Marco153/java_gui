@@ -84,6 +84,7 @@ public class MainActivity extends AppCompatActivity {
         // Check touch states
         return true;
     }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -107,9 +108,20 @@ public class MainActivity extends AppCompatActivity {
         });
         videoPlayer.createPlayerOnMainThread();
 
+
+
         inputField = new EditText(this);
 
         MyGLRenderer gl = new MyGLRenderer(this,  glSurfaceView, videoPlayer, touchTracker, inputField);
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                glSurfaceView.queueEvent(() -> {
+                    gl.gui.pop_nav_screen(gl.gui.cur_nav);
+                });
+
+            }
+        });
         glSurfaceView.setRenderer(gl);
        // Get the location of the view after layout
         glSurfaceView.post(() -> {
@@ -201,6 +213,7 @@ public class MainActivity extends AppCompatActivity {
             lastKeyboardVisible.set(keyboardVisible);
 
         });
+
                 /*
         AuthorizationServiceConfiguration config =
                 new AuthorizationServiceConfiguration(
