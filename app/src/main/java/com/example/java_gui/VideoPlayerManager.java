@@ -38,12 +38,14 @@ public class VideoPlayerManager {
     private boolean isPlayerPrepared = false;
 
     // Video info storage
+    private  VideoSize video_size;
     private int videoWidth = 0;
     private int videoHeight = 0;
     private float videoFrameRate = 0f;
     private long videoDurationMs = 0;
     private String videoMimeType = "";
     private boolean videoInfoAvailable = false;
+    private boolean videoReady = false;
 
     public interface VideoFrameListener {
         void onFrameAvailable();
@@ -176,8 +178,12 @@ public class VideoPlayerManager {
                     break;
                     case Player.STATE_BUFFERING: stateStr = "BUFFERING";
                         Log.i("PLAYER", "buffering");
+                        videoReady = false;
                     break;
                     case Player.STATE_READY: stateStr = "READY";
+
+                        videoWidth = video_size.width;
+                        videoHeight = video_size.height;
                         Log.i("PLAYER", "ready");
                         break;
                     case Player.STATE_ENDED: stateStr = "ENDED";
@@ -189,8 +195,7 @@ public class VideoPlayerManager {
             }
             @Override
             public void onVideoSizeChanged(VideoSize videoSize) {
-                videoWidth = videoSize.width;
-                videoHeight = videoSize.height;
+                video_size = videoSize ;
 
                 android.util.Log.d("VideoPlayer", "Video size changed: " +
                         videoWidth + "x" + videoHeight);

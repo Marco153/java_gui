@@ -3,6 +3,7 @@ package com.example.java_gui;
 import android.app.Activity;
 import android.util.Log;
 
+import java.io.FileReader;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -1152,19 +1153,35 @@ enum Align
 }
 class ModifierBuilder
 {
+    enum Positioning
+    {
+        DEFAULT,
+        ABSOLUTE,
+        RELATIVE,
+        ALIGN,
+    }
     public interface Drag
     {
         public boolean get(GUIItem it, Vector4 drag_offset);
+    }
+    public ModifierBuilder setStartRelPos(float x, float y){
+        start_rel_pos_x = x;
+        start_rel_pos_y = y;
+        set_rel_start_pos = true;
+        pos_type = Positioning.RELATIVE;
+        return this;
     }
     public ModifierBuilder setStartAbsPos(float x, float y){
         start_abs_pos_x = x;
         start_abs_pos_y = y;
         set_abs_start_pos = true;
+        pos_type = Positioning.RELATIVE;
         return this;
     }
 
     public ModifierBuilder align(Align align){
         this.align = align;
+        pos_type = Positioning.ALIGN;
         return this;
     }
     public ModifierBuilder setBorderColor(float r, float g, float b, float a){
@@ -1201,10 +1218,17 @@ class ModifierBuilder
     }
     public Drag drag_func;
     public Drag drag_func_up;
-    public boolean set_abs_start_pos;
     public boolean fill_width;
+
+    public boolean set_rel_start_pos;
+    public float start_rel_pos_x;
+    public float start_rel_pos_y;
+
+    public boolean set_abs_start_pos;
     public float start_abs_pos_x;
     public float start_abs_pos_y;
+    public Positioning pos_type = Positioning.DEFAULT;
+
     public Align align = Align.DEFAULT;
     public float w;
     public float h;
@@ -1307,12 +1331,12 @@ class GUIManager {
             cur_parent.children.add(item);
             item.pos = getCursorAbsolutoPos();
             item.size = cur_parent.size.copy();
-            item.cursor.x = 0.0f;
-            item.cursor.y = 0.0f;
             item.border_thickness = 0.0f;
             //item.drag = cur_parent.drag;
             item.wasUsed = true;
         }
+        item.cursor.x = 0.0f;
+        item.cursor.y = 0.0f;
 
         return (T) item;
     }
@@ -1338,10 +1362,10 @@ class GUIManager {
                 }break;
                 case CENTER_TOP:
                 {
-                    start_pos = cur_parent.pos;
+                    start_pos = cur_parent.pos.copy();
                     float iszx = item.size.x;
 
-                    if((cur_parent.pos.x + iszx) < (cur_parent.pos.x + cur_parent.size.x * 0.5f))
+                    if((cur_parent.pos.x + iszx) < (cur_parent.pos.x + cur_parent.size.x))
                         start_pos.x += cur_parent.size.x * 0.5f;
                     //start_pos.y += cur_parent.size.y * 0.5f;
                 }break;
@@ -1350,6 +1374,7 @@ class GUIManager {
             }
             item.pos = start_pos;
         }
+        //item.pos.x += item.size.x*0.5f;
         item.pos.y += item.size.y*0.5f;
 
     }
@@ -1382,6 +1407,8 @@ class GUIManager {
                 {
                     start_pos = cur_parent.pos;
                     start_pos.x += cur_parent.size.x * 0.5f;
+                    start_pos.x -= mod.w * 0.5f;
+                    //start_pos.y -= mod.h * 0.5f;
                     //start_pos.y += cur_parent.size.y * 0.5f;
                 }break;
                 default:
@@ -1621,14 +1648,19 @@ class GUIManager {
             _drag_offset.y = 0.0f;
         }
     }
-    public void setItemStartPos(GUIItem i, ModifierBuilder mod)
+    public void setItemStartPos(GUIItem i, ModifierBuilder mod, GUIItem parent)
     {
         if(mod == null ) return;
-        if(!mod.set_abs_start_pos) return;
-        i.pos.x = mod.start_abs_pos_x + cur_parent.drag.x;
-        i.pos.y = mod.start_abs_pos_y + cur_parent.drag.y;
-        i.cursor.x = 0.0f;
-        i.cursor.y = 0.0f;
+        if(mod.set_abs_start_pos) {
+            i.pos.x = mod.start_abs_pos_x + parent.drag.x;
+            i.pos.y = mod.start_abs_pos_y + parent.drag.y;
+        }
+        else if(mod.set_rel_start_pos) {
+            i.pos.x = parent.pos.x + parent.size.x * mod.start_rel_pos_x;
+            i.pos.y = parent.pos.y + parent.size.y * mod.start_rel_pos_y;
+        }
+        //i.cursor.x = 0.0f;
+        //i.cursor.y = 0.0f;
         //Log.i("ABS", "pos");
 
     }
@@ -1642,7 +1674,7 @@ class GUIManager {
         //getCursorAbsolutoPos().print();
         //cur_parent.pos.print();
 
-        setItemStartPos(item, mod);
+        setItemStartPos(item, mod, cur_parent);
         item.pos.x += container_sz.x*0.5f;
         item.pos.y += container_sz.y*0.5f;
         dragCallbackLogic(item, mod);
@@ -1670,11 +1702,10 @@ class GUIManager {
 
         }
 
-
         Integer id = label.hashCode();
         GUIItem item = guiGetItem(id, RectItem::new);
         item.edgeSmooth = 50.0f;
-        item.size.x = 500.0f;
+        item.size.x = cur_parent.size.x;
         item.size.y = 100.0f;
         item.pos.x += item.size.x * 0.5f;
         item.pos.y += item.size.y * 0.5f;
@@ -1913,8 +1944,8 @@ class GUIManager {
 
         default_mod(item, mod);
 
-        cur_parent.cursor.y -= item.size.y*0.5f;
-        cur_parent.cursor.x -= item.size.x*0.5f;
+        //cur_parent.cursor.y -= item.size.y*0.5f;
+        //cur_parent.cursor.x -= item.size.x*0.5f;
         advanceCursor(item.size);
         item.image = tex;
 
@@ -1931,42 +1962,62 @@ class GUIManager {
         //Vector4 prev_cursor = cur_parent.cursor;
         Vector4 start_pos = getCursorAbsolutoPos();
         stack_its.push(cur_parent);
+        GUIItem prev_par = cur_parent;
         cur_parent = item;
         float line_width = getLineWidth(str);
         float paddingx = 20.0f;
         float paddingy = 20.0f;
         float text_scale = 1.0f;
-        float szy =  font.getCommon().lineHeight + 10 + paddingy * 2.0f;
-        float szx = line_width + paddingx * 2.0f;
+        float szy =  font.getCommon().lineHeight + 20 + paddingy * 2.0f;
+        float szx = line_width + szy;
         if(mod.fill_width)
         {
             szx = cur_parent.size.x;
         }
-        // placing the start of the line at the center of the box first
-        switch (mod.align)
-        {
-            case CENTER:
+        switch(mod.pos_type){
+            case DEFAULT:
             {
-                cur_parent.cursor.x += szx * 0.5;
-                cur_parent.cursor.x -= line_width * 0.5;
-            }break;
-            case LEFT:
-            {
-                //cur_parent.cursor.x -= szx * 0.5;
                 cur_parent.cursor.x += szy * 0.5f;
+                item.pos = start_pos.copy();
             }break;
-            case RIGHT:
+            case RELATIVE:
             {
-                cur_parent.cursor.x += szx;
-                cur_parent.cursor.x -= line_width;
+                cur_parent.cursor.x += szy * 0.5f;
+                setItemStartPos(item, mod, prev_par);
+            }break;
+            case ALIGN:
+            {
+                switch (mod.align)
+                {
+                    case DEFAULT:
+                    {
+                        cur_parent.cursor.x += szy * 0.5f;
+
+                    }break;
+                    case CENTER:
+                    {
+                        cur_parent.cursor.x += szx * 0.5;
+                        cur_parent.cursor.x -= line_width * 0.5;
+                    }break;
+                    case LEFT:
+                    {
+                        //cur_parent.cursor.x -= szx * 0.5;
+                        cur_parent.cursor.x += szy * 0.5f;
+                    }break;
+                    case RIGHT:
+                    {
+                        cur_parent.cursor.x += szx;
+                        cur_parent.cursor.x -= line_width;
+                    }break;
+                }
             }break;
         }
+        // placing the start of the line at the center of the box first
         //centralizing the text
         cur_parent.cursor.y -= font.getCommon().lineHeight * text_scale * 0.5;
         cur_parent.cursor.y += szy * 0.5f;
         text(str, opengl_rend.BLACK, text_scale);
 
-        item.pos = start_pos.copy();
         //item.pos.y = 0.0f;
         item.pos.x += szx * 0.5;
         item.pos.y += szy * 0.5;

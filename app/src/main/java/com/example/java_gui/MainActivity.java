@@ -20,6 +20,8 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 
+import com.google.android.material.snackbar.Snackbar;
+
 import net.openid.appauth.AuthorizationException;
 import net.openid.appauth.AuthorizationRequest;
 import net.openid.appauth.AuthorizationResponse;
@@ -84,6 +86,7 @@ public class MainActivity extends AppCompatActivity {
         // Check touch states
         return true;
     }
+
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {

@@ -21,6 +21,7 @@ import org.json.JSONObject;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -47,6 +48,7 @@ import java.util.function.Supplier;
 
 import android.app.Activity;
 
+import com.google.android.material.snackbar.Snackbar;
 import com.google.gson.Gson;
 
 import okhttp3.MediaType;
@@ -68,7 +70,23 @@ class HttpClient {
     }
 
     // 🔹 Generic GET request
-    public <T> T patch(String path, Object bodyObj, Class<T> clazz) {
+    public String get(String path) {
+        Request request = new Request.Builder()
+                .url(baseUrl + path)
+                .build();
+
+        try (Response response = client.newCall(request).execute()) {
+
+            if (!response.isSuccessful()) {
+                throw new RuntimeException("HTTP error: " + response.code());
+            }
+            return response.body().string();
+
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+    public <T> String patch(String path, Object bodyObj, Class<T> clazz) {
         MediaType JSON = MediaType.get("application/json");
 
         String jsonBody = gson.toJson(bodyObj);
@@ -84,12 +102,10 @@ class HttpClient {
             if (!response.isSuccessful()) {
                 throw new RuntimeException("HTTP error: " + response.code());
             }
-
-            String json = response.body().string();
-            return gson.fromJson(json, clazz);
+            return response.body().string();
 
         } catch (Exception e) {
-            throw new RuntimeException(e);
+           throw new RuntimeException(e);
         }
     }
     public <T> T post(String path, Object bodyObj, Class<T> clazz) {
@@ -137,6 +153,11 @@ class HttpClient {
     }
 }
 public class MyGLRenderer implements GLSurfaceView.Renderer {
+    static class VideoTagReq
+    {
+        String action;
+        String tag;
+    }
     static class UserInfoReq
     {
         String name;
@@ -144,6 +165,7 @@ public class MyGLRenderer implements GLSurfaceView.Renderer {
     }
     static class VideoInfoReq
     {
+        List<String> tags;
         UserInfoReq user;
     }
     static class PatchTime
@@ -174,6 +196,10 @@ public class MyGLRenderer implements GLSurfaceView.Renderer {
     {
         String user_name_field = new String();
     }
+    class VideoScreenInfo
+    {
+        String add_tag_field = new String();
+    }
     class MainScreenInfo
     {
         SearchEnum search;
@@ -181,9 +207,10 @@ public class MyGLRenderer implements GLSurfaceView.Renderer {
         VideoInfo cur_vid;
         long video_started_at_time;
         String search_str = new String();
+        public List<String> cur_vid_tags = new ArrayList<>();
     }
-    public  String IP = "192.168.1.12";
-    public  String FULLIP = "http://"+IP+":8000";
+    public  String IP = "192.168.15.5";
+    public  String FULLIP = "http://"+IP;
     OkHttpClient client = new OkHttpClient();
     public static Map<String, Object> globals = new HashMap<>();
     public static Map<String, UserInfo> loadedUsers = new HashMap<>();
@@ -221,6 +248,7 @@ public class MyGLRenderer implements GLSurfaceView.Renderer {
     public  TouchTracker touch;
     public HttpClient httpClient = new HttpClient(FULLIP);
     private int videoTextureId; // Your external OES texture ID
+    //public  MainActivity acti
 
     public <T>T addGlobal(String label, Supplier<T> sup)
     {
@@ -613,18 +641,18 @@ public class MyGLRenderer implements GLSurfaceView.Renderer {
                     JSONObject obj = new JSONObject(v.url);
                     String filename = obj.getString("filename");
 
-                    httpClient.patch("/video/"+filename, t, PatchTime.class);
+                    httpClient.patch("/api/video/"+filename, t, PatchTime.class);
                 }
                 if(offset > 0)
                 {
                     String url = FULLIP;
                     if(minfo.search == SearchEnum.SEARCH)
                     {
-                        url += "/search?q="+ minfo.search_str;
+                        url += "/api/search?q="+ minfo.search_str;
                     }
                     else
                     {
-                        url += "/video";
+                        url += "/api/video";
                     }
                     if(minfo.cur_vid == null)
                     {
@@ -660,13 +688,14 @@ public class MyGLRenderer implements GLSurfaceView.Renderer {
 
 
                 String filename = obj.getString("filename");
+                //minfo.cur_vid.url = filename;
                 Uri videoUri =
-                        Uri.parse(FULLIP+"/video/" + filename);
+                        Uri.parse(FULLIP+"/videos/" + filename);
 
-                VideoInfoReq vreq = httpClient.get("/video/"+filename+"/info", VideoInfoReq.class);
+                VideoInfoReq vreq = httpClient.get("/api/video/"+filename+"/info", VideoInfoReq.class);
                 if(!vreq.user.name.isEmpty())
                 {
-                    UserInfoReq uinfo = httpClient.get("/user/"+vreq.user.name, UserInfoReq.class);
+                    UserInfoReq uinfo = httpClient.get("/api/user/"+vreq.user.name, UserInfoReq.class);
                     uinfo.icon = uinfo.icon.substring(uinfo.icon.indexOf(",") + 1);
 
                     VideoInfo v = minfo.cur_vid;
@@ -744,6 +773,18 @@ public class MyGLRenderer implements GLSurfaceView.Renderer {
         gui.video("clici", new ModifierBuilder());
         gui.pop_area();
     }
+
+    public void showMessage(String msg) {
+        MainActivity ac = (MainActivity)context;
+        ac.runOnUiThread(() -> {
+            Snackbar s = Snackbar.make(
+                    ac.findViewById(android.R.id.content),
+                    msg,
+                    Snackbar.LENGTH_SHORT
+            );
+            s.show();
+        });
+    }
     void userScreen()
     {
         MainScreenInfo main_info = addGlobal("main_info", ()->{
@@ -765,6 +806,7 @@ public class MyGLRenderer implements GLSurfaceView.Renderer {
                     .align(Align.CENTER_TOP)
                     .setSize(500.0f, 500.0f));
             float tex_sz = 400.0f;
+            gui.cur_parent.cursorAdvanceH = false;
             gui.texture(u.name+"_tex", u.icon,
                     new ModifierBuilder()
                             .align(Align.CENTER_TOP)
@@ -772,8 +814,16 @@ public class MyGLRenderer implements GLSurfaceView.Renderer {
                             .setBorderThickness(10.0f)
                             .setBorderColor(0.1f, 0.8f, 0.2f, 1.0f)
                             .setSize(tex_sz, tex_sz));
+            gui.cur_parent.cursor.x = 0.0f;
+            gui.cur_parent.cursorAdvanceH = true;
             gui.input_field("user_screen_name", user_info.user_name_field, (String s)->{user_info.user_name_field = s;},
                     null);
+            boolean prev = gui.cur_parent.cursorAdvanceH;
+            if(gui.button("update", new ModifierBuilder()))
+            {
+                //showMessage("test");
+            }
+            gui.cur_parent.cursorAdvanceH = prev;
             //gui.cur_parent.cursor.x += tex_sz * 0.5f;
             //GUIManager.TextInfo info = gui.text(u.name, WHITE, 1.0f);
             //info.t().pos.x -= info.line_width() * 0.5f;
@@ -782,9 +832,80 @@ public class MyGLRenderer implements GLSurfaceView.Renderer {
 
     }
     void videoInfoScreen() {
+        VideoScreenInfo vid_info = addGlobal("vid_info", () -> {
+            return new VideoScreenInfo();
+        });
         MainScreenInfo main_info = addGlobal("main_info", () -> {
             return new MainScreenInfo();
         });
+        if(gui.screen_frames == 0 && main_info.cur_vid != null)
+        {
+            main_info.cur_vid_tags.clear();
+            try {
+                JSONObject obj = new JSONObject(main_info.cur_vid.url);
+                VideoInfoReq v = httpClient.get("/api/video/"+obj.getString("filename")+"/info", VideoInfoReq.class);
+                main_info.cur_vid_tags = v.tags;
+            }
+            catch(Exception e)
+            {
+                e.printStackTrace();
+            }
+        }
+        for(String t : main_info.cur_vid_tags)
+        {
+            if(gui.button(t, new ModifierBuilder()))
+            {
+
+            }
+        }
+        gui.cur_parent = gui.cur_parent;
+        gui.input_field("video_update", vid_info.add_tag_field, (String s)->{vid_info.add_tag_field = s;}, null);
+        boolean prev  = gui.cur_parent.cursorAdvanceH;
+        gui.cur_parent.cursorAdvanceH = true;
+        if(gui.button("update", new ModifierBuilder()))
+        {
+            try {
+                JSONObject v = new JSONObject(main_info.cur_vid.url);
+                VideoTagReq r = new VideoTagReq();
+                r.action = "add";
+                r.tag    = vid_info.add_tag_field;
+                String res = httpClient.patch("/api/video/"+v.getString("filename")+"/tag", r, VideoTagReq.class);
+                gui.screen_frames = -1;
+                showMessage(res);
+
+            }
+            catch(Exception e)
+            {
+                e.printStackTrace();
+            }
+        }
+        if(gui.button("create tag", new ModifierBuilder()))
+        {
+            try {
+                JSONObject v = new JSONObject(main_info.cur_vid.url);
+                String res = httpClient.get("/api/create_tag?tag="+vid_info.add_tag_field);
+                showMessage(res);
+
+            }
+            catch(Exception e)
+            {
+                e.printStackTrace();
+            }
+        }
+        gui.cur_parent.cursorAdvanceH = prev;
+        if(gui.button("optimize mp4", new ModifierBuilder()))
+        {
+            try {
+                JSONObject v = new JSONObject(main_info.cur_vid.url);
+                String res = httpClient.get("/api/optimize_mp4?video="+v.getString("filename"));
+                showMessage(res);
+
+            }
+            catch(Exception e)
+            {
+                e.printStackTrace();
+            }
+        }
     }
     void menuScreen()
     {
@@ -793,6 +914,12 @@ public class MyGLRenderer implements GLSurfaceView.Renderer {
         });
 
         gui.begin_area("other_screen", new ModifierBuilder());
+        gui.cur_parent.cursorAdvanceH = false;
+        gui.input_field("search_field", main_info.search_str, (String s) ->{main_info.search_str = s;},new ModifierBuilder());
+        if(gui.button("search", new ModifierBuilder()))
+        {
+            main_info.search = SearchEnum.SEARCH;
+        }
         gui.cur_parent.cursorAdvanceH = false;
         if(gui.button("user", new ModifierBuilder()
                                     .fillWidth()
@@ -807,15 +934,13 @@ public class MyGLRenderer implements GLSurfaceView.Renderer {
                 .align(Align.LEFT)))
         {
             Log.i("user", "new");
-            gui.push_nav_screen(gui.cur_nav, "user");
+            gui.push_nav_screen(gui.cur_nav, "video_info");
         }
 
         if(gui.button("info", new ModifierBuilder()
                 .fillWidth()
                 .align(Align.LEFT)))
         {
-            Log.i("user", "new");
-            gui.push_nav_screen(gui.cur_nav, "user");
         }
         //Log.i("OTHER", "screen");
         gui.pop_area();
@@ -828,13 +953,16 @@ public class MyGLRenderer implements GLSurfaceView.Renderer {
         gui.new_frame();
         // Bind the external texture
         //Log.i("INPUT", "state: "+ gui.touch.globalState);
+        class test
+        {
+            public int a;
+        }
 
         gui.nav("main", List.of(
                 new ScreenInfo("video_feed", this::mainScreen, new String[]{"", "menu"}),
                 new ScreenInfo("menu", this::menuScreen, new String[]{"video_feed", ""}),
                 new ScreenInfo("video_info", this::videoInfoScreen, new String[]{"menu", ""}),
                 new ScreenInfo("user", this::userScreen, new String[]{"menu", ""})));
-        gui.end_frame();;
         gui.drawItem(gui.root);
 
         gui.end_frame();
